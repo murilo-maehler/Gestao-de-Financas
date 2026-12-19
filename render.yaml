@@ -13,3 +13,5 @@ services:
         value: 3.12.8
       - key: DATABASE_PATH
         value: gastos.db   # no plano free o disco é apagado a cada deploy/reinício
+      - key: MODO_DEMO
+        value: "1"          # somente leitura; banco vazio é populado com o seed

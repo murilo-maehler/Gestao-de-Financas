@@ -28,6 +28,15 @@ def buscar(id: int) -> dict | None:
         conn.close()
 
 
+def ultimo_mes() -> str | None:
+    """Mês (`YYYY-MM`) da transação mais recente, ou None se não houver transações."""
+    conn = get_connection()
+    try:
+        return conn.execute("SELECT MAX(substr(data, 1, 7)) FROM transacoes").fetchone()[0]
+    finally:
+        conn.close()
+
+
 def criar(dados: TransacaoCriar) -> dict:
     conn = get_connection()
     try:

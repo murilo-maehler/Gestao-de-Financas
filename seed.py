@@ -6,6 +6,7 @@ Reproduzível: random com seed fixa (42).
 """
 import calendar
 import random
+import sqlite3
 
 from app.database import get_connection, init_db
 from app.schemas.categoria import normalizar_nome
@@ -91,9 +92,40 @@ def gerar_transacoes(ids: dict[str, int]) -> list[tuple]:
     return t
 
 
-def main() -> None:
+def inserir_dados(conn: sqlite3.Connection) -> None:
+    """Insere categorias e transações fictícias (sem commit: quem chama confirma)."""
     random.seed(SEED)
+    ids: dict[str, int] = {}
+    for nome in CATEGORIAS:
+        cur = conn.execute(
+            "INSERT INTO categorias (nome, chave) VALUES (?, ?)", (nome, normalizar_nome(nome))
+        )
+        ids[nome] = cur.lastrowid
 
+    conn.executemany(
+        "INSERT INTO transacoes (data, descricao, valor, tipo, categoria_id)"
+        " VALUES (?, ?, ?, ?, ?)",
+        gerar_transacoes(ids),
+    )
+
+
+def popular_se_vazio() -> bool:
+    """Popula só se não houver transações nem categorias; nunca apaga nada."""
+    conn = get_connection()
+    try:
+        tem_dados = conn.execute(
+            "SELECT EXISTS(SELECT 1 FROM transacoes) OR EXISTS(SELECT 1 FROM categorias)"
+        ).fetchone()[0]
+        if tem_dados:
+            return False
+        inserir_dados(conn)
+        conn.commit()
+        return True
+    finally:
+        conn.close()
+
+
+def main() -> None:
     # Limpa tudo: derruba as tabelas e deixa init_db() recriá-las (ids voltam a 1).
     init_db()
     conn = get_connection()
@@ -107,19 +139,7 @@ def main() -> None:
 
     conn = get_connection()
     try:
-        ids: dict[str, int] = {}
-        for nome in CATEGORIAS:
-            cur = conn.execute(
-                "INSERT INTO categorias (nome, chave) VALUES (?, ?)", (nome, normalizar_nome(nome))
-            )
-            ids[nome] = cur.lastrowid
-
-        transacoes = gerar_transacoes(ids)
-        conn.executemany(
-            "INSERT INTO transacoes (data, descricao, valor, tipo, categoria_id)"
-            " VALUES (?, ?, ?, ?, ?)",
-            transacoes,
-        )
+        inserir_dados(conn)
         conn.commit()
 
         n_cat = conn.execute("SELECT COUNT(*) FROM categorias").fetchone()[0]

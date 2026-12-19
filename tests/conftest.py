@@ -5,7 +5,7 @@ Isolamento: cada teste usa um banco SQLite novo em `tmp_path`; o `gastos.db` nun
 import pytest
 from fastapi.testclient import TestClient
 
-from app import database
+from app import config, database
 from app.main import app
 
 
@@ -15,6 +15,12 @@ def banco_temporario(tmp_path, monkeypatch):
     caminho = tmp_path / "teste.db"
     monkeypatch.setattr(database, "DB_PATH", caminho)
     return caminho
+
+
+@pytest.fixture(autouse=True)
+def modo_demo_desligado(monkeypatch):
+    """A suíte não depende de MODO_DEMO estar definida no terminal."""
+    monkeypatch.setattr(config, "MODO_DEMO", False)
 
 
 @pytest.fixture

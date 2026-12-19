@@ -29,6 +29,7 @@ uvicorn app.main:app --reload
 | `PORT` | `8000` | porta do servidor; inválida (não numérica ou fora de 1–65535) → erro na inicialização. O Render define sozinho. |
 | `HOST` | `127.0.0.1` | interface; em servidor use `0.0.0.0` (o `startCommand` do Render já passa `--host 0.0.0.0`). |
 | `DATABASE_PATH` | `gastos.db` | arquivo SQLite; a pasta é criada se não existir. |
+| `MODO_DEMO` | desligado | `1` = somente leitura; banco vazio é populado com o seed. |
 
 Rodar localmente com variáveis (PowerShell): `$env:PORT="9000"; $env:HOST="0.0.0.0"; python -m app`
 — Linux/macOS: `PORT=9000 HOST=0.0.0.0 python -m app`. O app **não** lê `.env` sozinho; `.env.example` é só referência.
@@ -38,7 +39,7 @@ Rodar localmente com variáveis (PowerShell): `$env:PORT="9000"; $env:HOST="0.0.
 2. No Render: **New → Blueprint** → escolher o repositório → **Apply**. O blueprint cria o serviço web com:
    `buildCommand: pip install -r requirements.txt`,
    `startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT`, `healthCheckPath: /health`,
-   `PYTHON_VERSION=3.12.8` e `DATABASE_PATH=gastos.db`.
+   `PYTHON_VERSION=3.12.8`, `DATABASE_PATH=gastos.db` e `MODO_DEMO=1`.
    (Sem blueprint: **New → Web Service** e preencher os mesmos comandos/variáveis à mão.)
 3. Esperar o deploy ficar "Live" e testar `https://<serviço>.onrender.com/health`, `/`, `/docs`, `/export.csv`.
 - **Persistência — atenção:** no plano **free** o disco é efêmero — o `gastos.db` é apagado a cada
@@ -67,12 +68,14 @@ pytest tests/test_filtros.py -k combinacao   # um arquivo / um teste
   | `tests/test_filtros.py` | cada filtro isolado, combinação dos 5, limites inclusivos, sem resultado → `[]`, parâmetros inválidos → 422, SQL injection |
   | `tests/test_relatorios.py` | `/saldo`, `/resumo` (totais, `por_categoria`, `null`), mês vazio, `mes` malformado/faltando |
   | `tests/test_exportacao.py` | CSV: headers, colunas e linhas, filtros alteram o conteúdo, 422, banco vazio, escape |
+  | `tests/test_modo_demo.py` | modo demo: 403 na escrita, leitura nos dois modos, seed só em banco vazio, `/config` |
   | `tests/test_dashboard.py` | `GET /` serve o HTML (canvas, Chart.js, `/resumo`, `/transacoes`, `/categorias`, `/export.csv`), config por variáveis de ambiente |
 - **Ao adicionar uma feature:** acrescente testes no arquivo do recurso (ou crie `tests/test_<recurso>.py`),
   parametrize os casos de erro e confira o corpo exato `{"erro": ...}`. A suíte deve passar inteira antes do commit.
 
 ## Estrutura de pastas
 ```
+├── seed.py              # dados fictícios (também usado pelo modo demo)
 ├── CLAUDE.md            # este arquivo: convenções e decisões do projeto
 ├── README.md
 ├── requirements.txt     # dependências da aplicação
@@ -246,3 +249,13 @@ pytest tests/test_filtros.py -k combinacao   # um arquivo / um teste
 - **Config e deploy:** ver seção "Deploy". `init_db()` cria a pasta do `DATABASE_PATH` se faltar.
 - **SQL dinâmico seguro** (`repositories/transacoes.py::listar`): lista de trechos fixos + lista de
   parâmetros vinculados (`?`), unidos com `" AND "`. Nunca concatenar valor do usuário no SQL.
+
+### Modo demo (somente leitura)
+- **`MODO_DEMO`:** só o valor `"1"` liga. Ligado no `render.yaml` (deploy público).
+- **Bloqueio:** middleware em `app/main.py` recusa qualquer método que não seja `GET`, `HEAD` ou `OPTIONS`
+  com `403 {"erro": "modo demo: somente leitura"}`, antes da validação e do 404.
+- **Seed:** na inicialização, `seed.popular_se_vazio()` insere os dados só se não houver transações nem
+  categorias. `python seed.py` continua apagando e recriando.
+- **`GET /config`** → `{"modo_demo": bool, "mes_inicial": "YYYY-MM" | null}`. Em modo demo, `mes_inicial` é o
+  último mês com dados; fora dele, `null` (o dashboard abre no mês atual). `/health` não mudou.
+- **Dashboard em modo demo:** aviso "Demonstração: somente leitura"; sem "+ Nova transação" e sem a coluna Ações.
