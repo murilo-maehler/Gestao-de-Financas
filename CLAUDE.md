@@ -67,7 +67,7 @@ pytest tests/test_filtros.py -k combinacao   # um arquivo / um teste
   | `tests/test_filtros.py` | cada filtro isolado, combinação dos 5, limites inclusivos, sem resultado → `[]`, parâmetros inválidos → 422, SQL injection |
   | `tests/test_relatorios.py` | `/saldo`, `/resumo` (totais, `por_categoria`, `null`), mês vazio, `mes` malformado/faltando |
   | `tests/test_exportacao.py` | CSV: headers, colunas e linhas, filtros alteram o conteúdo, 422, banco vazio, escape |
-  | `tests/test_dashboard.py` | `GET /` serve o HTML (canvas, Chart.js, `/saldo`, `/resumo`), config por variáveis de ambiente |
+  | `tests/test_dashboard.py` | `GET /` serve o HTML (canvas, Chart.js, `/resumo`, `/transacoes`, `/categorias`, `/export.csv`), config por variáveis de ambiente |
 - **Ao adicionar uma feature:** acrescente testes no arquivo do recurso (ou crie `tests/test_<recurso>.py`),
   parametrize os casos de erro e confira o corpo exato `{"erro": ...}`. A suíte deve passar inteira antes do commit.
 
@@ -226,12 +226,23 @@ pytest tests/test_filtros.py -k combinacao   # um arquivo / um teste
   - Módulo `csv` da biblioteca padrão; separador vírgula; UTF-8 sem BOM; aspas/vírgulas/quebras escapadas pelo `csv`.
   - Headers: `Content-Type: text/csv; charset=utf-8`, `Content-Disposition: attachment; filename="extrato.csv"`.
 - **Dashboard em `GET /`** (`app/static/dashboard.html`, servido por `FileResponse`, fora do OpenAPI):
-  HTML/CSS/JS num arquivo só, **Chart.js 4.4.1 por CDN** (jsDelivr, versão fixa).
-  - Cartões com entradas/saídas/saldo **totais** (`GET /saldo`).
-  - Gráfico de rosca dos gastos por categoria do **mês selecionado** (`GET /resumo?mes=`), abre no
-    mês atual; `categoria: null` aparece como "Sem categoria"; mês sem gastos → "Nenhum gasto neste mês."
-  - Links "Baixar CSV do mês" (`/export.csv?data_inicio=…&data_fim=…`) e "Extrato completo (CSV)".
-  - Dados inseridos via `textContent` (nunca `innerHTML` com dados); valores em `R$` (pt-BR).
+  HTML/CSS/JS num arquivo só, sem framework, **Chart.js 4.4.1 por CDN** (jsDelivr, versão fixa).
+  "Gestão de Finanças", **tema escuro** (fundo `#1a1a2e`, cards `#16213e`/borda `#2a3a5c`, texto
+  `#e0e0e0`/`#8899aa`, destaque `#4fc3f7`, verde `#66bb6a`, vermelho `#ef5350`).
+  - Tudo é do **mês selecionado** (`input type="month"` no header, abre no mês atual); trocar o mês
+    recarrega cards, gráfico, tabela e link do CSV. Período = dia 1 até o último dia do mês.
+  - Cartões Entradas/Saídas/Saldo **do mês** (`GET /resumo?mes=`). `/saldo` (total geral) não é usado
+    pelo dashboard — decisão aprovada pelo usuário.
+  - Rosca dos gastos por categoria (`por_categoria` do `/resumo`) com legenda HTML ao lado (nome + valor);
+    `categoria: null` → "Sem categoria" (cinza); mês sem gastos → "Nenhum gasto neste mês."
+  - Botão "+ Nova transação" abre/fecha um formulário (data, tipo, descrição, valor, categoria via
+    `GET /categorias` + "Sem categoria" = `null`). Criar → `POST /transacoes`; editar reaproveita o
+    mesmo formulário preenchido → `PUT /transacoes/{id}`. Erro da API exibe o texto de `{"erro": ...}`.
+  - Tabela do mês (`GET /transacoes?data_inicio=…&data_fim=…`): Data, Descrição, Categoria, Tipo,
+    Valor, Ações (Editar / Excluir com `confirm()` → `DELETE /transacoes/{id}`).
+  - Link "Exportar CSV do mês" (`/export.csv?data_inicio=…&data_fim=…`).
+  - Dados inseridos via `textContent`/`createElement` (nunca `innerHTML` com dados); valores em `R$`
+    (pt-BR); datas exibidas `DD/MM/AAAA` (conversão por texto, sem `Date`, para evitar fuso).
 - **Config e deploy:** ver seção "Deploy". `init_db()` cria a pasta do `DATABASE_PATH` se faltar.
 - **SQL dinâmico seguro** (`repositories/transacoes.py::listar`): lista de trechos fixos + lista de
   parâmetros vinculados (`?`), unidos com `" AND "`. Nunca concatenar valor do usuário no SQL.

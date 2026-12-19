@@ -11,8 +11,9 @@ def test_dashboard_servido_na_raiz(client):
     html = r.text
     assert '<canvas id="grafico"' in html
     assert "cdn.jsdelivr.net/npm/chart.js@" in html
-    assert 'buscarJson("/saldo")' in html          # saldo atual
-    assert "/resumo?mes=" in html                  # gastos por categoria do mês
+    assert "/resumo?mes=" in html                  # cards e gastos por categoria do mês
+    assert "/transacoes" in html                   # tabela do mês e formulário (POST/PUT/DELETE)
+    assert "/categorias" in html                   # select de categoria do formulário
     assert "/export.csv" in html
 
 

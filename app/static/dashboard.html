@@ -3,183 +3,420 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Controle de Gastos — Dashboard</title>
+  <title>Gestão de Finanças</title>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <style>
     :root {
-      --fundo: #f5f6f8; --cartao: #ffffff; --texto: #1d2330; --suave: #6b7280;
-      --borda: #e3e6eb; --entrada: #1a7f4b; --saida: #c0392b; --destaque: #2f5bd3;
+      --fundo: #1a1a2e; --cartao: #16213e; --borda: #2a3a5c;
+      --texto: #e0e0e0; --suave: #8899aa;
+      --destaque: #4fc3f7; --verde: #66bb6a; --vermelho: #ef5350;
+      --campo: #0f1830;
     }
     * { box-sizing: border-box; }
+    html { color-scheme: dark; }
     body {
       margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-      background: var(--fundo); color: var(--texto);
+      background: var(--fundo); color: var(--texto); line-height: 1.4;
     }
-    main { max-width: 960px; margin: 0 auto; padding: 32px 20px 48px; }
-    h1 { font-size: 1.5rem; margin: 0 0 4px; }
-    .subtitulo { color: var(--suave); margin: 0 0 24px; }
-    .cartoes { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; }
-    .cartao {
-      background: var(--cartao); border: 1px solid var(--borda); border-radius: 12px; padding: 18px 20px;
+    main { max-width: 1040px; margin: 0 auto; padding: 28px 20px 56px; }
+    [hidden] { display: none !important; }
+
+    /* 1. Header */
+    header {
+      display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between;
+      margin-bottom: 24px;
     }
+    h1 { font-size: 1.6rem; margin: 0; }
+    h2 { font-size: 1.05rem; margin: 0 0 14px; }
+    .seletor-mes { display: flex; align-items: center; gap: 10px; color: var(--suave); font-size: .9rem; }
+
+    input, select, button { font: inherit; color: var(--texto); }
+    input, select {
+      background: var(--campo); border: 1px solid var(--borda); border-radius: 8px; padding: 8px 10px;
+    }
+    input:focus, select:focus, button:focus-visible, a:focus-visible {
+      outline: 2px solid var(--destaque); outline-offset: 1px;
+    }
+
+    .cartao { background: var(--cartao); border: 1px solid var(--borda); border-radius: 12px; padding: 18px 20px; }
+
+    /* 2. Cards */
+    .cartoes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
     .rotulo { font-size: .85rem; color: var(--suave); margin-bottom: 6px; }
     .valor { font-size: 1.6rem; font-weight: 600; font-variant-numeric: tabular-nums; }
-    .positivo { color: var(--entrada); }
-    .negativo { color: var(--saida); }
-    section.grafico { margin-top: 24px; }
-    .cabecalho {
-      display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between;
-      margin-bottom: 12px;
+    .verde { color: var(--verde); }
+    .vermelho { color: var(--vermelho); }
+    .azul { color: var(--destaque); }
+
+    /* 3. Gráfico */
+    section.grafico { margin-top: 20px; }
+    .grafico-corpo { display: grid; grid-template-columns: minmax(0, 1fr) minmax(220px, 300px); gap: 24px; align-items: center; }
+    .area-grafico { position: relative; height: 300px; }
+    .legenda { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+    .legenda li { display: grid; grid-template-columns: 12px 1fr auto; gap: 10px; align-items: center; font-size: .9rem; }
+    .legenda .cor { width: 12px; height: 12px; border-radius: 3px; }
+    .legenda .total { font-variant-numeric: tabular-nums; color: var(--suave); }
+    .aviso { color: var(--suave); text-align: center; padding: 40px 0; margin: 0; }
+
+    /* 4. Ações */
+    .acoes { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; margin: 24px 0 16px; }
+    .botao {
+      border: 1px solid var(--destaque); background: var(--destaque); color: #0d1b2a; font-weight: 600;
+      border-radius: 8px; padding: 8px 16px; cursor: pointer; text-decoration: none; display: inline-block;
     }
-    .cabecalho h2 { font-size: 1.1rem; margin: 0; }
-    .controles { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
-    input[type="month"] {
-      font: inherit; padding: 6px 10px; border: 1px solid var(--borda); border-radius: 8px; background: #fff;
+    .botao:hover { filter: brightness(1.1); }
+    .botao.secundario { background: transparent; color: var(--destaque); }
+    .botao.secundario:hover { background: rgba(79, 195, 247, .12); filter: none; }
+    .botao:disabled { opacity: .6; cursor: wait; }
+
+    /* 5. Formulário */
+    form.cartao { margin-bottom: 16px; }
+    .campos { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 14px; }
+    .campos label { display: grid; gap: 6px; font-size: .85rem; color: var(--suave); }
+    .campos .largo { grid-column: span 2; }
+    .rodape-form { display: flex; justify-content: flex-end; gap: 10px; margin-top: 16px; }
+    .erro {
+      color: var(--vermelho); background: rgba(239, 83, 80, .1); border: 1px solid rgba(239, 83, 80, .4);
+      border-radius: 8px; padding: 8px 12px; margin: 12px 0 0;
     }
-    a.botao {
-      font-size: .9rem; color: var(--destaque); text-decoration: none; border: 1px solid var(--destaque);
-      border-radius: 8px; padding: 6px 12px;
+
+    /* 6. Tabela */
+    .tabela-wrap { overflow-x: auto; padding: 0; }
+    table { width: 100%; border-collapse: collapse; font-size: .92rem; }
+    th, td { padding: 11px 14px; text-align: left; border-bottom: 1px solid var(--borda); white-space: nowrap; }
+    th { color: var(--suave); font-weight: 500; font-size: .82rem; text-transform: uppercase; letter-spacing: .03em; }
+    tbody tr:last-child td { border-bottom: 0; }
+    tbody tr:hover { background: rgba(255, 255, 255, .03); }
+    td.descricao { white-space: normal; min-width: 160px; }
+    td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+    .etiqueta { font-size: .78rem; padding: 2px 8px; border-radius: 999px; border: 1px solid currentColor; }
+    .sem-cat { color: var(--suave); font-style: italic; }
+    .icone {
+      background: transparent; border: 1px solid var(--borda); border-radius: 6px; padding: 4px 10px;
+      cursor: pointer; color: var(--suave); font-size: .82rem;
     }
-    a.botao:hover { background: var(--destaque); color: #fff; }
-    .resumo-mes { display: flex; gap: 20px; flex-wrap: wrap; color: var(--suave); font-size: .9rem; margin-bottom: 8px; }
-    .resumo-mes strong { color: var(--texto); font-variant-numeric: tabular-nums; }
-    .area-grafico { position: relative; height: 340px; }
-    .aviso { color: var(--suave); text-align: center; padding: 60px 0; }
-    .erro { color: var(--saida); }
-    [hidden] { display: none !important; }
+    .icone:hover { color: var(--destaque); border-color: var(--destaque); }
+    .icone.excluir:hover { color: var(--vermelho); border-color: var(--vermelho); }
+    td.acoes-linha { display: flex; gap: 6px; justify-content: flex-end; }
+
+    @media (max-width: 720px) {
+      .cartoes { grid-template-columns: 1fr; }
+      .grafico-corpo { grid-template-columns: 1fr; }
+      .area-grafico { height: 240px; }
+      .campos .largo { grid-column: auto; }
+    }
   </style>
 </head>
 <body>
 <main>
-  <h1>Controle de Gastos Pessoais</h1>
-  <p class="subtitulo">Saldo atual e gastos do mês por categoria</p>
+  <!-- 1. Header -->
+  <header>
+    <h1>Gestão de Finanças</h1>
+    <label class="seletor-mes">Mês <input type="month" id="mes"></label>
+  </header>
 
+  <p class="erro" id="erro-geral" role="alert" hidden></p>
+
+  <!-- 2. Cards do mês -->
   <div class="cartoes" aria-live="polite">
-    <div class="cartao"><div class="rotulo">Entradas (total)</div><div class="valor positivo" id="entradas">—</div></div>
-    <div class="cartao"><div class="rotulo">Saídas (total)</div><div class="valor negativo" id="saidas">—</div></div>
-    <div class="cartao"><div class="rotulo">Saldo atual</div><div class="valor" id="saldo">—</div></div>
+    <div class="cartao"><div class="rotulo">Entradas</div><div class="valor verde" id="entradas">—</div></div>
+    <div class="cartao"><div class="rotulo">Saídas</div><div class="valor vermelho" id="saidas">—</div></div>
+    <div class="cartao"><div class="rotulo">Saldo</div><div class="valor azul" id="saldo">—</div></div>
   </div>
-  <p class="erro" id="erro-saldo" hidden></p>
 
+  <!-- 3. Gráfico -->
   <section class="grafico cartao">
-    <div class="cabecalho">
-      <h2>Gastos por categoria</h2>
-      <div class="controles">
-        <label for="mes" class="rotulo" style="margin:0">Mês</label>
-        <input type="month" id="mes">
-        <a class="botao" id="csv-mes" href="/export.csv">Baixar CSV do mês</a>
-        <a class="botao" href="/export.csv">Extrato completo (CSV)</a>
-      </div>
+    <h2>Gastos do mês por categoria</h2>
+    <div class="grafico-corpo" id="grafico-corpo">
+      <div class="area-grafico"><canvas id="grafico" aria-label="Gráfico de gastos por categoria"></canvas></div>
+      <ul class="legenda" id="legenda"></ul>
     </div>
-    <div class="resumo-mes">
-      <span>Entradas do mês: <strong id="mes-entradas">—</strong></span>
-      <span>Saídas do mês: <strong id="mes-saidas">—</strong></span>
-      <span>Saldo do mês: <strong id="mes-saldo">—</strong></span>
-    </div>
-    <div class="area-grafico"><canvas id="grafico" aria-label="Gráfico de gastos por categoria"></canvas></div>
     <p class="aviso" id="sem-gastos" hidden>Nenhum gasto neste mês.</p>
-    <p class="aviso erro" id="erro-resumo" hidden></p>
+  </section>
+
+  <!-- 4. Ações -->
+  <div class="acoes">
+    <button type="button" class="botao" id="btn-nova" aria-expanded="false" aria-controls="form-transacao">+ Nova transação</button>
+    <a class="botao secundario" id="csv-mes" href="/export.csv">Exportar CSV do mês</a>
+  </div>
+
+  <!-- 5. Formulário -->
+  <form class="cartao" id="form-transacao" novalidate hidden>
+    <h2 id="titulo-form">Nova transação</h2>
+    <div class="campos">
+      <label>Data <input type="date" id="f-data"></label>
+      <label>Tipo
+        <select id="f-tipo">
+          <option value="saida">saida</option>
+          <option value="entrada">entrada</option>
+        </select>
+      </label>
+      <label class="largo">Descrição <input type="text" id="f-descricao" maxlength="200"></label>
+      <label>Valor (R$) <input type="number" id="f-valor" step="0.01" min="0" inputmode="decimal"></label>
+      <label>Categoria
+        <select id="f-categoria"><option value="">Sem categoria</option></select>
+      </label>
+    </div>
+    <p class="erro" id="erro-form" role="alert" hidden></p>
+    <div class="rodape-form">
+      <button type="button" class="botao secundario" id="btn-cancelar">Cancelar</button>
+      <button type="submit" class="botao" id="btn-salvar">Salvar</button>
+    </div>
+  </form>
+
+  <!-- 6. Tabela -->
+  <section class="cartao tabela-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Data</th><th>Descrição</th><th>Categoria</th><th>Tipo</th><th class="num">Valor</th><th class="num">Ações</th>
+        </tr>
+      </thead>
+      <tbody id="tabela"></tbody>
+    </table>
   </section>
 </main>
 
 <script>
   const moeda = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
-  const CORES = ["#2f5bd3", "#e0742b", "#1a9e77", "#c0392b", "#8e44ad",
-                 "#d4a017", "#16a3b8", "#6c7a89", "#d35c9b", "#5a8f29"];
+  const CORES = ["#4fc3f7", "#ef5350", "#66bb6a", "#ffb74d", "#ba68c8",
+                 "#4db6ac", "#f06292", "#9575cd", "#aed581", "#ff8a65"];
+  const COR_SEM_CATEGORIA = "#8899aa";
+
+  const $ = id => document.getElementById(id);
   let grafico = null;
+  let categorias = new Map();   // id -> nome
+  let transacoesDoMes = [];
+  let editandoId = null;        // null = criando
+  let carregamento = 0;         // descarta respostas de meses antigos
 
-  function texto(id, valor) { document.getElementById(id).textContent = valor; }
-
-  function mostrarErro(id, mensagem) {
-    const el = document.getElementById(id);
-    el.textContent = mensagem;
-    el.hidden = !mensagem;
-  }
-
-  async function buscarJson(url) {
-    const resposta = await fetch(url);
+  // ---------- utilidades ----------
+  async function buscarJson(url, opcoes = {}) {
+    const resposta = await fetch(url, opcoes);
+    if (resposta.status === 204) return null;
     const corpo = await resposta.json().catch(() => ({}));
     if (!resposta.ok) throw new Error(corpo.erro || `Erro ${resposta.status}`);
     return corpo;
   }
 
+  function mostrarErro(id, mensagem) {
+    $(id).textContent = mensagem || "";
+    $(id).hidden = !mensagem;
+  }
+
+  const doisDigitos = n => String(n).padStart(2, "0");
+
   function mesAtual() {
     const hoje = new Date();
-    return `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, "0")}`;
+    return `${hoje.getFullYear()}-${doisDigitos(hoje.getMonth() + 1)}`;
   }
 
-  function linkCsvDoMes(mes) {
+  function hojeIso() {
+    const hoje = new Date();
+    return `${mesAtual()}-${doisDigitos(hoje.getDate())}`;
+  }
+
+  // "2026-12" -> { data_inicio: "2026-12-01", data_fim: "2026-12-31" }
+  function periodoDoMes(mes) {
     const [ano, m] = mes.split("-").map(Number);
     const ultimoDia = new Date(ano, m, 0).getDate();
-    const params = new URLSearchParams({ data_inicio: `${mes}-01`, data_fim: `${mes}-${String(ultimoDia).padStart(2, "0")}` });
-    document.getElementById("csv-mes").href = `/export.csv?${params}`;
+    return { data_inicio: `${mes}-01`, data_fim: `${mes}-${doisDigitos(ultimoDia)}` };
   }
 
-  async function carregarSaldo() {
-    try {
-      const s = await buscarJson("/saldo");
-      texto("entradas", moeda.format(s.entradas));
-      texto("saidas", moeda.format(s.saidas));
-      const el = document.getElementById("saldo");
-      el.textContent = moeda.format(s.saldo);
-      el.className = "valor " + (s.saldo < 0 ? "negativo" : "positivo");
-      mostrarErro("erro-saldo", "");
-    } catch (e) {
-      mostrarErro("erro-saldo", `Não foi possível carregar o saldo: ${e.message}`);
-    }
+  // "2026-12-05" -> "05/12/2026" (sem Date, para não sofrer com fuso)
+  function dataBr(iso) {
+    const [a, m, d] = iso.split("-");
+    return `${d}/${m}/${a}`;
   }
 
-  async function carregarResumo(mes) {
-    linkCsvDoMes(mes);
+  function el(tag, props = {}, ...filhos) {
+    const e = document.createElement(tag);
+    Object.assign(e, props);
+    for (const f of filhos) e.append(f);
+    return e;
+  }
+
+  // ---------- categorias ----------
+  async function carregarCategorias() {
+    const lista = await buscarJson("/categorias");
+    categorias = new Map(lista.map(c => [c.id, c.nome]));
+    const select = $("f-categoria");
+    const atual = select.value;
+    select.replaceChildren(el("option", { value: "", textContent: "Sem categoria" }));
+    for (const c of lista) select.append(el("option", { value: String(c.id), textContent: c.nome }));
+    select.value = categorias.has(Number(atual)) ? atual : "";
+  }
+
+  // ---------- mês: cards, gráfico, tabela, CSV ----------
+  async function carregarMes() {
+    const mes = $("mes").value;
+    if (!mes) return;
+    const meu = ++carregamento;
+    const periodo = periodoDoMes(mes);
+    $("csv-mes").href = `/export.csv?${new URLSearchParams(periodo)}`;
     try {
-      const r = await buscarJson(`/resumo?mes=${encodeURIComponent(mes)}`);
-      texto("mes-entradas", moeda.format(r.entradas));
-      texto("mes-saidas", moeda.format(r.saidas));
-      texto("mes-saldo", moeda.format(r.saldo));
-      mostrarErro("erro-resumo", "");
-      desenharGrafico(r.por_categoria);
+      const [resumo, transacoes] = await Promise.all([
+        buscarJson(`/resumo?mes=${encodeURIComponent(mes)}`),
+        buscarJson(`/transacoes?${new URLSearchParams(periodo)}`),
+      ]);
+      if (meu !== carregamento) return;
+      mostrarErro("erro-geral", "");
+      $("entradas").textContent = moeda.format(resumo.entradas);
+      $("saidas").textContent = moeda.format(resumo.saidas);
+      $("saldo").textContent = moeda.format(resumo.saldo);
+      desenharGrafico(resumo.por_categoria);
+      transacoesDoMes = transacoes;
+      desenharTabela(transacoes);
     } catch (e) {
-      desenharGrafico([]);
-      document.getElementById("sem-gastos").hidden = true;
-      mostrarErro("erro-resumo", `Não foi possível carregar o resumo: ${e.message}`);
+      if (meu !== carregamento) return;
+      mostrarErro("erro-geral", `Não foi possível carregar o mês: ${e.message}`);
     }
   }
 
   function desenharGrafico(porCategoria) {
     const vazio = porCategoria.length === 0;
-    document.getElementById("sem-gastos").hidden = !vazio;
-    document.getElementById("grafico").parentElement.hidden = vazio;
-    if (grafico) { grafico.destroy(); grafico = null; }
-    if (vazio || typeof Chart === "undefined") {
-      if (!vazio) mostrarErro("erro-resumo", "Não foi possível carregar a biblioteca de gráficos (Chart.js).");
+    $("sem-gastos").hidden = !vazio;
+    $("grafico-corpo").hidden = vazio;
+    if (vazio) return;
+
+    const rotulos = porCategoria.map(i => i.categoria ?? "Sem categoria");
+    const valores = porCategoria.map(i => i.total);
+    let n = 0;
+    const cores = porCategoria.map(i => i.categoria === null ? COR_SEM_CATEGORIA : CORES[n++ % CORES.length]);
+
+    // legenda ao lado (HTML, para mostrar o valor de cada fatia)
+    $("legenda").replaceChildren(...porCategoria.map((_, i) =>
+      el("li", {},
+        el("span", { className: "cor", style: `background:${cores[i]}` }),
+        el("span", { textContent: rotulos[i] }),
+        el("span", { className: "total", textContent: moeda.format(valores[i]) }))));
+
+    if (typeof Chart === "undefined") {
+      mostrarErro("erro-geral", "Não foi possível carregar a biblioteca de gráficos (Chart.js).");
       return;
     }
-    grafico = new Chart(document.getElementById("grafico"), {
+    if (grafico) grafico.destroy();
+    grafico = new Chart($("grafico"), {
       type: "doughnut",
-      data: {
-        labels: porCategoria.map(i => i.categoria ?? "Sem categoria"),
-        datasets: [{
-          data: porCategoria.map(i => i.total),
-          backgroundColor: porCategoria.map((_, n) => CORES[n % CORES.length]),
-          borderWidth: 2,
-        }],
-      },
+      data: { labels: rotulos, datasets: [{ data: valores, backgroundColor: cores, borderColor: "#16213e", borderWidth: 2 }] },
       options: {
         maintainAspectRatio: false,
+        cutout: "62%",
         plugins: {
-          legend: { position: "right" },
+          legend: { display: false },
           tooltip: { callbacks: { label: ctx => `${ctx.label}: ${moeda.format(ctx.parsed)}` } },
         },
       },
     });
   }
 
-  const campoMes = document.getElementById("mes");
-  campoMes.value = mesAtual();
-  campoMes.addEventListener("change", () => { if (campoMes.value) carregarResumo(campoMes.value); });
+  function desenharTabela(transacoes) {
+    const corpo = $("tabela");
+    if (transacoes.length === 0) {
+      corpo.replaceChildren(el("tr", {},
+        el("td", { colSpan: 6, className: "aviso", textContent: "Nenhuma transação neste mês." })));
+      return;
+    }
+    corpo.replaceChildren(...transacoes.map(t => {
+      const entrada = t.tipo === "entrada";
+      const nomeCat = t.categoria_id === null ? null : (categorias.get(t.categoria_id) ?? `#${t.categoria_id}`);
+      const btnEditar = el("button", { type: "button", className: "icone", textContent: "Editar" });
+      btnEditar.addEventListener("click", () => abrirFormulario(t));
+      const btnExcluir = el("button", { type: "button", className: "icone excluir", textContent: "Excluir" });
+      btnExcluir.addEventListener("click", () => excluir(t));
+      return el("tr", {},
+        el("td", { textContent: dataBr(t.data) }),
+        el("td", { className: "descricao", textContent: t.descricao }),
+        el("td", nomeCat === null ? { className: "sem-cat", textContent: "Sem categoria" } : { textContent: nomeCat }),
+        el("td", {}, el("span", { className: `etiqueta ${entrada ? "verde" : "vermelho"}`, textContent: t.tipo })),
+        el("td", { className: `num ${entrada ? "verde" : "vermelho"}`, textContent: (entrada ? "" : "− ") + moeda.format(t.valor) }),
+        el("td", { className: "acoes-linha" }, btnEditar, btnExcluir));
+    }));
+  }
 
-  carregarSaldo();
-  carregarResumo(campoMes.value);
+  // ---------- formulário ----------
+  function abrirFormulario(transacao = null) {
+    editandoId = transacao ? transacao.id : null;
+    $("titulo-form").textContent = transacao ? "Editar transação" : "Nova transação";
+    mostrarErro("erro-form", "");
+    if (transacao) {
+      $("f-data").value = transacao.data;
+      $("f-tipo").value = transacao.tipo;
+      $("f-descricao").value = transacao.descricao;
+      $("f-valor").value = transacao.valor.toFixed(2);
+      $("f-categoria").value = transacao.categoria_id === null ? "" : String(transacao.categoria_id);
+    } else {
+      $("form-transacao").reset();
+      const mes = $("mes").value;
+      $("f-data").value = hojeIso().startsWith(mes) ? hojeIso() : `${mes}-01`;
+    }
+    $("form-transacao").hidden = false;
+    $("btn-nova").setAttribute("aria-expanded", "true");
+    $("form-transacao").scrollIntoView({ behavior: "smooth", block: "nearest" });
+    $("f-descricao").focus({ preventScroll: true });
+  }
+
+  function fecharFormulario() {
+    $("form-transacao").hidden = true;
+    $("btn-nova").setAttribute("aria-expanded", "false");
+    editandoId = null;
+    mostrarErro("erro-form", "");
+  }
+
+  async function salvar(evento) {
+    evento.preventDefault();
+    const valorTexto = $("f-valor").value.trim();
+    const categoria = $("f-categoria").value;
+    const corpo = {
+      data: $("f-data").value,
+      descricao: $("f-descricao").value,
+      valor: valorTexto === "" ? null : Number(valorTexto),
+      tipo: $("f-tipo").value,
+      categoria_id: categoria === "" ? null : Number(categoria),
+    };
+    const url = editandoId === null ? "/transacoes" : `/transacoes/${editandoId}`;
+    const metodo = editandoId === null ? "POST" : "PUT";
+    $("btn-salvar").disabled = true;
+    try {
+      await buscarJson(url, {
+        method: metodo,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(corpo),
+      });
+      fecharFormulario();
+      await carregarMes();
+    } catch (e) {
+      mostrarErro("erro-form", e.message);   // texto de {"erro": "..."} da API
+    } finally {
+      $("btn-salvar").disabled = false;
+    }
+  }
+
+  async function excluir(transacao) {
+    const pergunta = `Excluir "${transacao.descricao}" (${dataBr(transacao.data)}, ${moeda.format(transacao.valor)})?`;
+    if (!confirm(pergunta)) return;
+    try {
+      await buscarJson(`/transacoes/${transacao.id}`, { method: "DELETE" });
+      if (editandoId === transacao.id) fecharFormulario();
+      await carregarMes();
+    } catch (e) {
+      mostrarErro("erro-geral", `Não foi possível excluir: ${e.message}`);
+    }
+  }
+
+  // ---------- eventos e início ----------
+  $("btn-nova").addEventListener("click", () => {
+    if (!$("form-transacao").hidden && editandoId === null) fecharFormulario();
+    else abrirFormulario();
+  });
+  $("btn-cancelar").addEventListener("click", fecharFormulario);
+  $("form-transacao").addEventListener("submit", salvar);
+  $("mes").addEventListener("change", carregarMes);
+
+  $("mes").value = mesAtual();
+  carregarCategorias()
+    .catch(e => mostrarErro("erro-geral", `Não foi possível carregar as categorias: ${e.message}`))
+    .finally(carregarMes);
 </script>
 </body>
 </html>
